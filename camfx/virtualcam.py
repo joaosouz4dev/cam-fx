@@ -55,11 +55,31 @@ FRAME_FILE = os.path.join(FRAME_DIR, "frame.bin")
 
 def _ensure_file() -> None:
     os.makedirs(FRAME_DIR, exist_ok=True)
-    # Cria o arquivo com o tamanho MAXIMO se ainda nao existe ou esta menor
-    # (ex.: arquivo antigo dimensionado para 720p de uma versao anterior).
-    if not os.path.exists(FRAME_FILE) or os.path.getsize(FRAME_FILE) < TOTAL_BYTES:
-        with open(FRAME_FILE, "wb") as f:
-            f.write(b"\x00" * TOTAL_BYTES)
+    # Garante o arquivo no tamanho MAXIMO (comporta ate 1080p). Um arquivo antigo
+    # (header 28 bytes, versao 720p) precisa CRESCER para 36+.
+    #
+    # NAO usar open("wb"): "wb" TRUNCA, e truncar falha (Errno 22) se outro
+    # processo ja MAPEOU o arquivo (ex.: um CamFX/driver aberto durante uma
+    # atualizacao). Em vez disso, abrimos em "r+b" (nao trunca) e estendemos com
+    # seek+truncate; so criamos do zero ("xb") se o arquivo nao existir. Assim a
+    # migracao 720p->1080p funciona mesmo com o app aberto.
+    try:
+        exists = os.path.exists(FRAME_FILE)
+        if exists and os.path.getsize(FRAME_FILE) >= TOTAL_BYTES:
+            return  # ja no tamanho certo (ou maior)
+        if exists:
+            # cresce sem truncar (preserva a view mapeada de outros processos)
+            with open(FRAME_FILE, "r+b") as f:
+                f.seek(TOTAL_BYTES - 1)
+                f.write(b"\x00")
+        else:
+            with open(FRAME_FILE, "wb") as f:
+                f.write(b"\x00" * TOTAL_BYTES)
+    except OSError:
+        # Se ainda assim falhar (arquivo travado no tamanho antigo por um app
+        # aberto), nao derruba: o mmap abaixo abre com o tamanho que houver e o
+        # send respeita o buffer. O tamanho novo vale na proxima abertura limpa.
+        pass
 
 
 class CamFXVirtualCamera:
@@ -80,7 +100,11 @@ class CamFXVirtualCamera:
 
         _ensure_file()
         self._fh = open(FRAME_FILE, "r+b")
-        self._mm = mmap.mmap(self._fh.fileno(), TOTAL_BYTES)
+        # Mapeia o tamanho REAL do arquivo. No caso normal e TOTAL_BYTES; pode
+        # ser menor se a migracao 720p->1080p nao pode crescer o arquivo (outro
+        # processo mapeado). Mapear alem do arquivo daria erro; por isso o min.
+        _size = min(TOTAL_BYTES, os.path.getsize(FRAME_FILE)) or TOTAL_BYTES
+        self._mm = mmap.mmap(self._fh.fileno(), _size)
 
     def send(self, frame_bgr: np.ndarray) -> None:
         """Envia um frame BGR na resolucao ALVO desta sessao (self.width x
@@ -203,7 +227,11 @@ class DemandMonitor:
     def __init__(self):
         _ensure_file()
         self._fh = open(FRAME_FILE, "r+b")
-        self._mm = mmap.mmap(self._fh.fileno(), TOTAL_BYTES)
+        # Mapeia o tamanho real (ver nota em CamFXVirtualCamera.__init__). O
+        # DemandMonitor so le o header (offsets baixos), entao qualquer tamanho
+        # >= header serve.
+        _size = min(TOTAL_BYTES, os.path.getsize(FRAME_FILE)) or TOTAL_BYTES
+        self._mm = mmap.mmap(self._fh.fileno(), _size)
         import ctypes
 
         self._GetTickCount = ctypes.windll.kernel32.GetTickCount

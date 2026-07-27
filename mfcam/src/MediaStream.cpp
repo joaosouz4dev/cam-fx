@@ -130,6 +130,10 @@ HRESULT MediaStream::Start(IMFMediaType* type)
 	// NEGOCIADA (dinamica), nao mais a constante 720p.
 	RETURN_IF_FAILED(_generator.EnsureRenderTarget(negW, negH));
 
+	// LOOP BIDIRECIONAL: informa ao app CamFX (Python) a resolucao negociada,
+	// para ele enviar frames NESSA resolucao (senao: tarja preta).
+	_generator.PublishNegotiatedResolution(negW, negH);
+
 	RETURN_IF_FAILED(_allocator->InitializeSampleAllocator(10, type));
 	RETURN_IF_FAILED(_queue->QueueEventParamVar(MEStreamStarted, GUID_NULL, S_OK, nullptr));
 	_state = MF_STREAM_STATE_RUNNING;

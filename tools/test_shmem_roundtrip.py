@@ -128,6 +128,33 @@ def main():
           reader.read_consumers() == 123456)
     cam._mm.close(); cam._fh.close()
 
+    print("LOOP BIDIRECIONAL (o bug da tarja preta): o app segue a resolucao")
+    print("que o driver negociou, para preencher o bitmap INTEIRO:")
+    cam = _make_cam(tmp, 1280, 720)          # app comeca em 720p
+    # driver negocia 1080p com o app de video e escreve neg_width/neg_height
+    cam._mm[vc._NEG_OFFSET:vc._NEG_OFFSET + 8] = struct.pack("<ii", 1920, 1080)
+    changed = cam.sync_to_negotiated()
+    check("app detecta a resolucao negociada e muda de 720p para 1080p",
+          changed and cam.width == 1920 and cam.height == 1080)
+    # agora o send preenche o bitmap 1080p INTEIRO (sem tarja preta)
+    cam.send(_grad(1920, 1080))
+    reader = FakeCppReader(tmp)
+    got = reader.read_frame()
+    check("o frame enviado agora e 1920x1080 (bitmap cheio, sem tarja)",
+          got["w"] == 1920 and got["h"] == 1080)
+    # driver renegocia de volta para 720p (troca de app/webcam): app acompanha
+    cam._mm[vc._NEG_OFFSET:vc._NEG_OFFSET + 8] = struct.pack("<ii", 1280, 720)
+    cam.sync_to_negotiated()
+    cam.send(_grad(1280, 720))
+    got = reader.read_frame()
+    check("renegociacao 1080p->720p: app volta a enviar 720p",
+          got["w"] == 1280 and got["h"] == 720)
+    # sem negociacao (campo 0): mantem a resolucao atual, nao quebra
+    cam._mm[vc._NEG_OFFSET:vc._NEG_OFFSET + 8] = struct.pack("<ii", 0, 0)
+    check("neg=0 (nao negociado) -> nao muda a resolucao",
+          not cam.sync_to_negotiated())
+    cam._mm.close(); cam._fh.close()
+
     try:
         tmp.unlink()
     except Exception:

@@ -48,6 +48,20 @@ void FrameGenerator::OpenCamFXSharedMemory()
 
 // Copia o frame BGR da shmem para o _bitmap WIC (BGRA premultiplicado).
 // Retorna true se havia um frame valido do app; false para usar tela de espera.
+// LOOP BIDIRECIONAL: publica na shmem a resolucao que o driver negociou com o
+// app de video, para o app CamFX (Python) enviar frames NESSA resolucao (senao
+// da tarja preta: frame 720p no canto de um bitmap 1080p). Chamado do Start via
+// EnsureRenderTarget, com a resolucao negociada.
+void FrameGenerator::PublishNegotiatedResolution(UINT width, UINT height)
+{
+    if (!_camfxShared) OpenCamFXSharedMemory();
+    if (!_camfxShared) return;
+    auto hdr = (CamFXSharedHeader*)_camfxShared;
+    InterlockedExchange(&hdr->neg_width, (LONG)width);
+    InterlockedExchange(&hdr->neg_height, (LONG)height);
+    CamFXLog("PublishNegotiatedResolution: neg=%ux%u", width, height);
+}
+
 bool FrameGenerator::FillBitmapFromCamFX()
 {
     if (!_camfxShared) OpenCamFXSharedMemory();

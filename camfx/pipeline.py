@@ -601,8 +601,19 @@ class Pipeline:
                 last_seq = seq
                 miss = 0
 
-                if frame.shape[1] != cfg.width or frame.shape[0] != cfg.height:
-                    frame = fit_aspect(frame, cfg.width, cfg.height)
+                # LOOP BIDIRECIONAL: segue a resolucao que o driver negociou com
+                # o app de video (barato: le 8 bytes da shmem). Sem isto, ao
+                # trocar de webcam/app o frame saia numa resolucao diferente do
+                # bitmap do driver -> tarja preta. O alvo do fit_aspect e a
+                # resolucao ATUAL do cam (atualizada aqui). getattr defensivo:
+                # fakes de teste (FakeVCam) podem nao ter o metodo.
+                _sync = getattr(cam, "sync_to_negotiated", None)
+                if _sync is not None:
+                    _sync()
+                out_w = getattr(cam, "width", cfg.width)
+                out_h = getattr(cam, "height", cfg.height)
+                if frame.shape[1] != out_w or frame.shape[0] != out_h:
+                    frame = fit_aspect(frame, out_w, out_h)
 
                 # Corrige a cor azulada quando caimos no DirectShow (fallback).
                 if getattr(self, "_needs_color_fix", False):

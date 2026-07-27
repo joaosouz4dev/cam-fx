@@ -55,4 +55,6 @@ public:
 	const bool HasD3DManager() const;
 	HRESULT EnsureRenderTarget(UINT width, UINT height);
 	HRESULT Generate(IMFSample* sample, REFGUID format, IMFSample** outSample);
+	// Publica a resolucao negociada na shmem (loop bidirecional com o Python).
+	void PublishNegotiatedResolution(UINT width, UINT height);
 };

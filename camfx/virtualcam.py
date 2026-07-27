@@ -34,11 +34,15 @@ MAX_WIDTH = 1920
 MAX_HEIGHT = 1080
 MAX_FRAME_BYTES = MAX_WIDTH * MAX_HEIGHT * BPP
 
-# struct CamFXSharedHeader: LONG magic, LONG width, LONG height, LONG frame_seq,
-# LONGLONG ts_qpc, LONG consumers  -> 4 int32 + int64 + int32 = 28 bytes (pack 1).
-_HEADER_FMT = "<iiiiqi"
+# struct CamFXSharedHeader (pack 1), TEM QUE BATER com mfcam/src/CamFXShared.h:
+#   LONG magic, width, height, frame_seq; LONGLONG ts_qpc; LONG consumers;
+#   LONG neg_width, neg_height  -> 6 int32 + int64 + 2 int32 = 36 bytes.
+# neg_width/neg_height: o DRIVER escreve a resolucao negociada com o app; o app
+# le e envia frames nessa resolucao (loop bidirecional - evita a tarja preta).
+_HEADER_FMT = "<iiiiqiii"
 _HEADER_SIZE = struct.calcsize(_HEADER_FMT)
-_CONSUMERS_OFFSET = struct.calcsize("<iiiiq")
+_CONSUMERS_OFFSET = struct.calcsize("<iiiiq")          # 24 (inalterado)
+_NEG_OFFSET = struct.calcsize("<iiiiqi")               # 28: neg_width, neg_height
 # O arquivo mapeado tem sempre o tamanho MAXIMO; cada frame usa so os primeiros
 # width*height*3 bytes apos o header.
 TOTAL_BYTES = _HEADER_SIZE + MAX_FRAME_BYTES
@@ -114,6 +118,34 @@ class CamFXVirtualCamera:
         self._mm[_HEADER_SIZE:_HEADER_SIZE + nbytes] = frame_bgr.tobytes()
         header = struct.pack("<iiiiq", MAGIC, w_out, h_out, self._seq, 0)
         self._mm[0:24] = header
+
+    def negotiated_resolution(self):
+        """(w, h) que o DRIVER negociou com o app de video, ou None se ainda
+        nao negociou (campo 0). O loop deve enviar frames NESSA resolucao para
+        preencher todo o bitmap do driver (senao sobra tarja preta)."""
+        try:
+            raw = bytes(self._mm[_NEG_OFFSET:_NEG_OFFSET + 8])
+            w, h = struct.unpack("<ii", raw)
+            if w > 0 and h > 0 and w <= MAX_WIDTH and h <= MAX_HEIGHT:
+                return w, h
+        except Exception:
+            pass
+        return None
+
+    def sync_to_negotiated(self) -> bool:
+        """Se o driver negociou uma resolucao diferente da atual, ajusta a saida
+        para casar. Retorna True se mudou. Chamado pelo loop a cada frame (barato:
+        so le 8 bytes); quando o app de video troca a resolucao (ou uma webcam
+        nova entra), o send passa a preencher o bitmap inteiro."""
+        neg = self.negotiated_resolution()
+        if neg is None:
+            return False
+        w, h = neg
+        if w != self.width or h != self.height:
+            self.width = w
+            self.height = h
+            return True
+        return False
 
     def sleep_until_next_frame(self) -> None:
         # Dorme apenas o tempo restante ate o proximo frame, descontando o tempo

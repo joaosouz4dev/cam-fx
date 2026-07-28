@@ -210,10 +210,11 @@ class Pipeline:
                 except Exception:
                     pass
             return
-        # Sem correcao de cor: usar a imagem pura da camera (como os outros
-        # apps). Medido: a camera crua e neutra (B/R ~1.03), nao azulada; o
-        # azul observado antes vinha de um build quebrado, nao da captura.
-        self._needs_color_fix = False
+        # Correcao de cor: o MSMF entrega a cor JA processada pela camera
+        # (white balance correto, igual ao Meet). O DirectShow (fallback) entrega
+        # a cor CRUA, que em algumas webcams sai azulada/arroxeada. Ligamos o
+        # gray-world white balance (fix_blue_cast) so quando caimos no DirectShow.
+        self._needs_color_fix = (getattr(self, "_backend", None) == "DirectShow")
 
         if cap is None:
             self._error(

@@ -31,11 +31,18 @@
 #pragma pack(push, 1)
 struct CamFXSharedHeader {
     volatile LONG magic;        // CAMFX_MAGIC quando o app esta enviando
-    volatile LONG width;
+    volatile LONG width;        // resolucao do frame que o app ESCREVEU
     volatile LONG height;
     volatile LONG frame_seq;
     volatile LONGLONG ts_qpc;
-    volatile LONG consumers;    // quantos apps consomem a CamFX agora
+    volatile LONG consumers;    // quantos apps consomem a CamFX agora (heartbeat)
+    // LOOP BIDIRECIONAL: o DRIVER escreve aqui a resolucao que NEGOCIOU com o
+    // app de video; o app CamFX (Python) le e passa a enviar frames NESSA
+    // resolucao. Sem isto, o app mandava sempre 720p mesmo quando o driver
+    // negociava 1080p, e o frame 720p ficava no canto de um bitmap 1080p ->
+    // TARJA PRETA no resto. 0 = ainda nao negociado (app usa seu default).
+    volatile LONG neg_width;
+    volatile LONG neg_height;
 };
 #pragma pack(pop)
 

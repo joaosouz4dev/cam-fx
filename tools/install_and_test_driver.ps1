@@ -72,6 +72,27 @@ if (-not (Test-Path $dll)) {
 New-Item -ItemType Directory -Force -Path "C:\ProgramData\CamFX" | Out-Null
 Set-Content -Path $log -Value "=== teste $(Get-Date -Format 'HH:mm:ss') ===" -ErrorAction SilentlyContinue
 
+# CRITICO: um driver JA CARREGADO em memoria nao e atualizado so por regsvr32.
+# O CamFX, o camfx_vcam e o Frame Server (svchost) mantem a DLL antiga em cache.
+# Sem derrubar todos, um rebuild "nao muda nada" (o processo velho segue rodando
+# a DLL velha). Fechamos os processos e reiniciamos o Frame Server para forcar a
+# recarga da DLL nova.
+Write-Host "=== 0) liberando a DLL antiga da memoria ===" -ForegroundColor Cyan
+foreach ($nome in "CamFX", "camfx_vcam") {
+    Get-Process -Name $nome -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Host "  encerrando $nome (PID $($_.Id))"
+        try { $_.Kill(); $_.WaitForExit(3000) } catch {}
+    }
+}
+# Reinicia o Windows Camera Frame Server (segura a DLL do source MF no svchost).
+$svc = Get-Service -Name "FrameServer" -ErrorAction SilentlyContinue
+if ($svc -and $svc.Status -eq "Running") {
+    Write-Host "  reiniciando o Frame Server (svchost) para recarregar a DLL"
+    try { Restart-Service -Name "FrameServer" -Force -ErrorAction Stop }
+    catch { Write-Host "  (nao consegui reiniciar o Frame Server: $($_.Exception.Message))" -ForegroundColor Yellow }
+}
+Start-Sleep -Seconds 1
+
 Write-Host "=== 1) registrando a DLL nova (regsvr32) ===" -ForegroundColor Cyan
 $code = Invoke-Regsvr32 @("/s", $dll)
 if ($code -ne 0) {

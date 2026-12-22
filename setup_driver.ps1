@@ -8,17 +8,23 @@ $mfref = Join-Path $root "mfref"
 
 if (-not (Test-Path $mfref)) {
     Write-Host "Clonando VCamSample..."
-    git clone --depth 1 https://github.com/smourier/VCamSample.git $mfref
+    $revision = "58b6d4b0e0c2c97fdffd66d23e7c8da6b89f570d"
+    git init --quiet $mfref
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao iniciar VCamSample" }
+    git -C $mfref fetch --depth 1 https://github.com/smourier/VCamSample.git $revision
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao baixar VCamSample" }
+    git -C $mfref checkout --quiet --detach $revision
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao preparar VCamSample" }
 }
 
 # Pacotes NuGet (zips) -> mfref/packages/
 $pkgs = Join-Path $mfref "packages"
 New-Item -ItemType Directory -Force -Path $pkgs | Out-Null
 $wil = "Microsoft.Windows.ImplementationLibrary.1.0.260126.7"
-$cppwinrt = "Microsoft.Windows.CppWinRT.3.0.260520.1"
+$cppwinrt = "Microsoft.Windows.CppWinRT.3.0.260818.1"
 $nuget = @(
     @{ id = "Microsoft.Windows.ImplementationLibrary"; ver = "1.0.260126.7"; dir = $wil },
-    @{ id = "Microsoft.Windows.CppWinRT"; ver = "3.0.260520.1"; dir = $cppwinrt }
+    @{ id = "Microsoft.Windows.CppWinRT"; ver = "3.0.260818.1"; dir = $cppwinrt }
 )
 foreach ($p in $nuget) {
     $dest = Join-Path $pkgs $p.dir

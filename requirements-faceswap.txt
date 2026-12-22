@@ -56,7 +56,7 @@ albumentations==1.4.3
 # deps transitivas usadas em runtime pelas libs acima (skimage/albumentations/
 # prettytable/tqdm). Sem elas o bundle quebra em cascata, um modulo por vez.
 # Lista obtida rastreando os imports reais da cadeia insightface+skimage+sklearn.
-pillow
+# Pillow já é instalado por requirements.txt com a correção de ImageMath.
 PyYAML
 packaging
 wcwidth

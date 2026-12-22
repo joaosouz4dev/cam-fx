@@ -13,7 +13,10 @@ numpy==1.26.4
 pywebview==6.2.1
 # Bandeja do sistema (icone, menu, iniciar minimizado)
 pystray==0.19.5
-Pillow==13.0.0
+# GHSA-rr9w-vmjp-9cg9: builds oficiais do Pillow com a correção #10641.
+# Este índice contém apenas Pillow. Preferir a versão estável quando disponível.
+--find-links https://pypi.anaconda.org/scientific-python-nightly-wheels/simple/pillow/
+Pillow>=13.1.0.dev0,<14
 # Enumeracao de cameras por nome (DirectShow) para filtrar a camera virtual
 pygrabber==0.2
 

@@ -14,7 +14,7 @@
 # Por isso fixamos as transitivas aqui. albumentations 1.4.x mantem numpy<2.
 
 insightface==0.7.3
-onnx==1.16.2
+onnx==1.24.0
 scikit-image==0.24.0
 
 # GPU NVIDIA (CUDA): para acelerar o face swap em placas NVIDIA, troque o

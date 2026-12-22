@@ -13,7 +13,7 @@ numpy==1.26.4
 pywebview==6.2.1
 # Bandeja do sistema (icone, menu, iniciar minimizado)
 pystray==0.19.5
-Pillow==10.4.0
+Pillow==13.0.0
 # Enumeracao de cameras por nome (DirectShow) para filtrar a camera virtual
 pygrabber==0.2
 
